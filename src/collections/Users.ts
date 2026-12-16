@@ -1,5 +1,8 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, FieldAccess } from 'payload'
 import { adminField, hasRole, isAdmin } from '../lib/roles'
+
+// creating accounts is admin-only at collection level; the only unauthenticated create is the very first account
+const createField: FieldAccess = (args) => !args.req.user || adminField(args)
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -17,6 +20,21 @@ export const Users: CollectionConfig = {
     update: isAdmin,
     delete: isAdmin,
   },
+  hooks: {
+    beforeChange: [
+      async ({ data, operation, req }) => {
+        // the very first account (created from /admin) is always the manager
+        if (operation === 'create') {
+          const { totalDocs } = await req.payload.count({ collection: 'users', req })
+          if (totalDocs === 0) {
+            data.role = 'admin'
+            data.active = true
+          }
+        }
+        return data
+      },
+    ],
+  },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 80 },
     { name: 'phone', type: 'text', maxLength: 20 },
@@ -24,16 +42,15 @@ export const Users: CollectionConfig = {
     {
       name: 'role',
       type: 'select',
-      required: true,
       defaultValue: 'employee',
       saveToJWT: true,
-      access: { update: adminField, create: adminField },
+      access: { update: adminField, create: createField },
       options: [
         { label: 'Manager', value: 'admin' },
         { label: 'Buffet / Kitchen', value: 'kitchen' },
         { label: 'Employee', value: 'employee' },
       ],
     },
-    { name: 'active', type: 'checkbox', defaultValue: true, saveToJWT: true, access: { update: adminField } },
+    { name: 'active', type: 'checkbox', defaultValue: true, saveToJWT: true, access: { update: adminField, create: createField } },
   ],
 }

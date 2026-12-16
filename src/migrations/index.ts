@@ -1,5 +1,6 @@
 import * as migration_20261216_092541_initial from './20261216_092541_initial';
 import * as migration_20261216_093129_optional_company from './20261216_093129_optional_company';
+import * as migration_20261216_093536_role_optional from './20261216_093536_role_optional';
 
 export const migrations = [
   {
@@ -10,6 +11,11 @@ export const migrations = [
   {
     up: migration_20261216_093129_optional_company.up,
     down: migration_20261216_093129_optional_company.down,
-    name: '20261216_093129_optional_company'
+    name: '20261216_093129_optional_company',
+  },
+  {
+    up: migration_20261216_093536_role_optional.up,
+    down: migration_20261216_093536_role_optional.down,
+    name: '20261216_093536_role_optional'
   },
 ];
