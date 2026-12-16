@@ -19,35 +19,40 @@
 
 ## التشغيل على السيرفر (أول مرة)
 
+التطبيق في `/root/lista`، والسيرفر بيسحب من GitHub بـ Deploy Key اسمه `lista_deploy` (Host alias: `github-lista`).
+
 ```bash
-git clone git@github.com:Adrenaline-bs/lista.git && cd lista
-cp .env.example .env
-nano .env   # حط DB_PASSWORD و PAYLOAD_SECRET (كلام عشوائي طويل)، وبيانات إيميل Hostinger، واسم شبكة البروكسي، وأسماء الشركتين في SEED_COMPANIES وإيميل وباسورد المدير
-docker compose up -d --build
-docker compose logs -f app   # اتأكد إنه اشتغل
+git clone git@github-lista:Adrenaline-bs/Lista-.git /root/lista
+cd /root/lista && sh deploy/server-setup.sh lista.179-67-196-228.sslip.io
 ```
 
-قاعدة البيانات بتتعمل لوحدها أول ما التطبيق يشتغل. بعدها افتح `https://الدومين/admin`: أول مرة هيطلب منك تعمل أول مستخدم، وده هيبقى المدير (اختار Role = Manager). ومن `/admin` ضيف الشركتين وحساب البوفيه (Role = Buffet).
+السكريبت بيعمل `.env` بأسرار عشوائية، ويشغّل التطبيق، ويضيف الدومين في البروكسي المشترك (`lista-app:3000`). مفيش ولا بورت مفتوح.
 
-في البروكسي المشترك وجّه الدومين على `lista-app:3000`. مفيش ولا بورت مفتوح على السيرفر.
+بعدها افتح `https://الدومين/admin`: أول حساب تعمله بيبقى المدير لوحده. ومن نفس المكان ضيف الشركتين وحساب البوفيه (Role = Buffet / Kitchen).
+
+إيميل Hostinger (اختياري): حط `SMTP_USER` و`SMTP_PASS` في `/root/lista/.env`، وبعدين `docker compose up -d`.
 
 ## التحديث
 
 ```bash
-cd lista && git pull && docker compose up -d --build
+sh /root/lista/deploy/update.sh
 ```
+بيسحب آخر كود ويبني من جديد، والداتا مش بتتلمس.
 لو غيرت شكل البيانات (collections) في الكود: على جهازك اعمل `npx payload migrate:create اسم-التغيير` وارفع الملف اللي في `src/migrations`، والسيرفر هيطبقه لوحده.
 
 ## الباك أب
-كل يوم بيتعمل نسخة من قاعدة البيانات في فولدر `backups/` وبتتمسح بعد 14 يوم. للرجوع لنسخة:
+- كل يوم بيتعمل نسخة من قاعدة البيانات في `/root/lista/backups/db` وبتتمسح بعد 14 يوم.
+- باك أب يدوي (القاعدة + الصور) في `backups/manual`:
 ```bash
-gunzip -c backups/daily/اسم-الملف.sql.gz | docker compose exec -T db psql -U lista -d lista
+sh /root/lista/deploy/backup-now.sh
+```
+- للرجوع لنسخة (بعد باك أب جديد الأول):
+```bash
+gunzip -c backups/db/daily/اسم-الملف.sql.gz | docker compose exec -T db psql -U lista -d lista
 ```
 
-الصور محفوظة في volume اسمه `media`.
-
 ## الحدود والحماية
-- التطبيق 768 ميجا رامات، قاعدة البيانات 512، الباك أب 128.
+- التطبيق 512 ميجا رامات، قاعدة البيانات 256، الباك أب 64.
 - الصور: JPG/PNG/WEBP بس، وأقصى حجم 3 ميجا.
 - كل البيانات الداخلة بتتراجع (zod) قبل ما تتحفظ.
 - التسجيل: حد أقصى 5 حسابات في الساعة من نفس الجهاز + فخ للبوتات. الدخول: 10 محاولات كل 10 دقايق، والحساب بيتقفل ربع ساعة بعد 7 محاولات غلط. الطلبات: 6 كل 5 دقايق للشخص.
