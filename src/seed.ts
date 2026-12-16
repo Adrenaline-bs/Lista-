@@ -15,7 +15,7 @@ if (email && password) {
   const { totalDocs } = await p.count({ collection: 'users', where: { email: { equals: email } } })
   const company = (await p.find({ collection: 'companies', limit: 1 })).docs[0]
   if (!totalDocs && company)
-    await p.create({ collection: 'users', data: { email, password, name: 'Manager', phone: '00000000', company: company.id, role: 'admin', active: true } })
+    await p.create({ collection: 'users', data: { email, password, name: 'Manager', company: company.id, role: 'admin', active: true } })
 }
 console.log('seed done')
 process.exit(0)

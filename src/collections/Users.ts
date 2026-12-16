@@ -19,8 +19,8 @@ export const Users: CollectionConfig = {
   },
   fields: [
     { name: 'name', type: 'text', required: true, maxLength: 80 },
-    { name: 'phone', type: 'text', required: true, maxLength: 20 },
-    { name: 'company', type: 'relationship', relationTo: 'companies', required: true },
+    { name: 'phone', type: 'text', maxLength: 20 },
+    { name: 'company', type: 'relationship', relationTo: 'companies' }, // required for employees in the signup form
     {
       name: 'role',
       type: 'select',

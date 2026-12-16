@@ -130,8 +130,8 @@ export interface UserAuthOperations {
 export interface User {
   id: number;
   name: string;
-  phone: string;
-  company: number | Company;
+  phone?: string | null;
+  company?: (number | null) | Company;
   role: 'admin' | 'kitchen' | 'employee';
   active?: boolean | null;
   updatedAt: string;
