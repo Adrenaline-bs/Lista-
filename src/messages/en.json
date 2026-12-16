@@ -90,7 +90,9 @@
     "summary": "Order summary",
     "since": "{m} min ago",
     "voiceNew": "New order from {name}",
-    "none": "No orders right now"
+    "none": "No orders right now",
+    "notifyTitle": "New order #{no}",
+    "voiceRepeat": "Orders are still waiting"
   },
   "products": {
     "title": "Products & stock",
@@ -169,5 +171,22 @@
     "invalidPhone": "Invalid mobile number",
     "invalidEmail": "Invalid email",
     "slowDown": "Please wait before sending again"
+  },
+  "sound": {
+    "kitchenTitle": "Turn on order sound",
+    "kitchenBody": "Sound must be on so the alert rings for every new order, and keeps ringing until you tap \"Start preparing\". Keep the phone volume up.",
+    "employeeTitle": "Turn on sound",
+    "employeeBody": "So you hear a sound and get a notification as soon as your order is ready.",
+    "turnOn": "Turn on sound",
+    "test": "Test sound",
+    "on": "Sound is on"
+  },
+  "install": {
+    "title": "Get Lista on your phone",
+    "body": "It opens like any app from your home screen.",
+    "iosBefore": "Tap the Share button",
+    "iosAfter": "then \"Add to Home Screen\".",
+    "button": "Install",
+    "close": "Hide"
   }
 }

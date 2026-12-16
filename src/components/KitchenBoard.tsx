@@ -2,10 +2,11 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState, useTransition } from 'react'
-import { Bell, BellOff, Bike, Building2, CheckCircle2, CookingPot, MapPin, MessageSquare, Phone, PackageCheck, Hand, X } from 'lucide-react'
+import { Bell, BellRing, Bike, Building2, CheckCircle2, CookingPot, MapPin, MessageSquare, Phone, PackageCheck, Hand, X } from 'lucide-react'
 import { kitchenOrders, moveOrder } from '@/app/(app)/actions'
 import { num, time } from '@/lib/format'
-import { chime, speak, unlockAudio } from '@/lib/sound'
+import { ding, notify, speak, startAlarm, stopAlarm } from '@/lib/sound'
+import { SoundGate } from './SoundGate'
 import type { OrderDTO } from '@/lib/types'
 
 export function KitchenBoard() {
@@ -21,7 +22,11 @@ export function KitchenBoard() {
   const load = useCallback(async () => {
     const list = await kitchenOrders()
     if (seen.current && sound) {
-      for (const o of list) if (o.status === 'new' && !seen.current.has(o.id)) speak(t('kitchen.voiceNew', { name: o.customerName }), locale)
+      for (const o of list)
+        if (o.status === 'new' && !seen.current.has(o.id)) {
+          speak(t('kitchen.voiceNew', { name: o.customerName }), locale)
+          void notify(t('kitchen.notifyTitle', { no: o.orderNo }), `${o.customerName} · ${o.items.map((i) => `${i.qty}× ${i.name}`).join('، ')}`, `order-${o.id}`)
+        }
     }
     seen.current = new Set(list.map((o) => o.id))
     setOrders(list)
@@ -35,20 +40,35 @@ export function KitchenBoard() {
   }, [load])
 
   const hasNew = orders.some((o) => o.status === 'new')
-  // keeps ringing until every new order is moved to "preparing"
+  // rings non-stop until every new order is moved to "preparing"
   useEffect(() => {
-    if (!sound || !hasNew) return
-    chime(2)
-    const id = setInterval(() => chime(2), 3000)
-    return () => clearInterval(id)
+    if (!sound || !hasNew) return stopAlarm()
+    startAlarm()
+    navigator.vibrate?.([400, 200, 400])
+    const id = setInterval(() => {
+      startAlarm() // restarts it if the phone paused it
+      navigator.vibrate?.([400, 200, 400])
+    }, 4000)
+    return () => {
+      clearInterval(id)
+      stopAlarm()
+    }
   }, [sound, hasNew])
 
-  // keep the screen awake on the kitchen tablet
+  // keep the screen awake on the kitchen phone/tablet (taken again when coming back to the app)
   useEffect(() => {
+    if (!sound) return
     let lock: { release: () => Promise<void> } | undefined
     const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
-    if (sound) nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {})
-    return () => void lock?.release()
+    const take = () => {
+      if (document.visibilityState === 'visible') nav.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {})
+    }
+    take()
+    document.addEventListener('visibilitychange', take)
+    return () => {
+      document.removeEventListener('visibilitychange', take)
+      void lock?.release()
+    }
   }, [sound])
 
   const act = (id: number, to: 'preparing' | 'ready' | 'delivered' | 'cancelled', fulfillment?: 'deliver' | 'pickup') =>
@@ -68,16 +88,13 @@ export function KitchenBoard() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          className={sound ? 'btn-ok' : 'btn-primary animate-pulse'}
-          onClick={() => {
-            unlockAudio()
-            setSound((s) => !s)
-          }}
-        >
-          {sound ? <Bell className="size-5" aria-hidden /> : <BellOff className="size-5" aria-hidden />}
-          {sound ? t('kitchen.soundOn') : t('kitchen.enableSound')}
-        </button>
+        <SoundGate kind="kitchen" onReady={setSound} />
+        {sound && (
+          <>
+            <span className="chip bg-ok-soft text-ok"><BellRing className="size-3.5" aria-hidden />{t('sound.on')}</span>
+            <button className="btn-ghost" onClick={() => ding()}><Bell className="size-4" aria-hidden />{t('sound.test')}</button>
+          </>
+        )}
         {hasNew && <span className="chip bg-warn-soft text-warn"><Bell className="size-3.5 animate-bounce" aria-hidden /><span className="num">{orders.filter((o) => o.status === 'new').length}</span> {t('kitchen.newOrders')}</span>}
       </div>
       <div className="grid gap-4 md:grid-cols-3">

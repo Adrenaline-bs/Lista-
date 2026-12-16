@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { SprayCan, Cookie, CupSoda, LayoutGrid, Minus, Plus, Sandwich, Send, ShoppingBag, X } from 'lucide-react'
 import { cancelMyOrder, myOrders, placeOrder } from '@/app/(app)/actions'
 import { num, time } from '@/lib/format'
-import { chime, unlockAudio } from '@/lib/sound'
+import { askNotifications, ding, notify, unlockAudio } from '@/lib/sound'
+import { SoundGate } from './SoundGate'
 import type { OrderDTO, ProductDTO } from '@/lib/types'
 import { StatusChip } from './StatusChip'
 
@@ -17,6 +18,8 @@ const CATS = [
   { key: 'snacks', icon: Cookie },
   { key: 'cleaning', icon: SprayCan },
 ] as const
+
+const noop = () => {}
 
 export function Menu({ products, userName }: { products: ProductDTO[]; userName: string }) {
   const t = useTranslations()
@@ -45,10 +48,11 @@ export function Menu({ products, userName }: { products: ProductDTO[]; userName:
     for (const o of list) {
       const before = prev.current[o.id]
       if (before && before !== o.status && o.status === 'ready') {
-        chime(3)
-        navigator.vibrate?.(300)
+        ding()
+        setTimeout(ding, 1200)
+        navigator.vibrate?.([300, 150, 300])
         const text = o.fulfillment === 'pickup' ? t('orders.readyPickup') : t('orders.readyDeliver')
-        if ('Notification' in window && Notification.permission === 'granted') new Notification(t('app.name'), { body: text })
+        void notify(t('app.name'), text, `ready-${o.id}`)
       }
       prev.current[o.id] = o.status
     }
@@ -73,8 +77,8 @@ export function Menu({ products, userName }: { products: ProductDTO[]; userName:
 
   const submit = () =>
     start(async () => {
-      unlockAudio()
-      if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
+      void unlockAudio()
+      void askNotifications()
       localStorage.setItem('desk', location)
       const r = await placeOrder({ items: lines.map((l) => ({ id: l.p.id, qty: l.qty })), comment, location })
       if (r.ok) {
@@ -114,6 +118,7 @@ export function Menu({ products, userName }: { products: ProductDTO[]; userName:
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
+      <SoundGate kind="employee" onReady={noop} />
       <section className="min-w-0">
         {msg && (
           <div role="status" className={`mb-3 flex items-center justify-between rounded-xl px-3 py-2 text-sm ${msg.ok ? 'bg-ok-soft text-ok' : 'bg-danger-soft text-danger'}`}>
