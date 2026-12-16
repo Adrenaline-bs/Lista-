@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { currentUser, payload, requireRole } from '@/lib/payload'
 import { rateLimit } from '@/lib/rate-limit'
+import { pushNewOrder, pushOrderReady, startReminders, vapidPublicKey } from '@/lib/push'
 import { cairoStart } from '@/lib/stats'
 import type { OrderStatus } from '@/collections/Orders'
 import type { OrderDTO } from '@/lib/types'
@@ -89,6 +90,39 @@ export async function logout() {
   redirect('/login')
 }
 
+/* ---------- push notifications ---------- */
+export async function pushKey() {
+  return (await currentUser()) ? vapidPublicKey() : null
+}
+
+const pushSchema = z.object({
+  kind: z.enum(['kitchen', 'employee']),
+  endpoint: z.string().url().max(1000).startsWith('https://'),
+  keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(4).max(100) }),
+})
+
+export async function savePush(input: unknown): Promise<Result> {
+  const user = await currentUser()
+  if (!user) return { ok: false, error: 'auth.invalid' }
+  if (!rateLimit(`push:${user.id}`, 20, 10 * 60_000)) return { ok: false, error: 'common.slowDown' }
+  const parsed = pushSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, error: 'common.error' }
+  const { kind, endpoint, keys } = parsed.data
+  if (kind === 'kitchen' && user.role !== 'kitchen') return { ok: true } // only the buffet account gets every order
+  const p = await payload()
+  const data = { user: user.id, kind, endpoint, p256dh: keys.p256dh, auth: keys.auth }
+  const { docs } = await p.find({ collection: 'push-subscriptions', where: { endpoint: { equals: endpoint } }, limit: 1, depth: 0, overrideAccess: true })
+  if (docs[0]) await p.update({ collection: 'push-subscriptions', id: docs[0].id, data, overrideAccess: true })
+  else await p.create({ collection: 'push-subscriptions', data, overrideAccess: true })
+  return { ok: true }
+}
+
+export async function removePush(endpoint: string) {
+  if (typeof endpoint !== 'string' || endpoint.length > 1000) return
+  const p = await payload()
+  await p.delete({ collection: 'push-subscriptions', where: { endpoint: { equals: endpoint } }, overrideAccess: true }).catch(() => {})
+}
+
 /* ---------- ordering ---------- */
 const orderSchema = z.object({
   items: z.array(z.object({ id: z.number().int().positive(), qty: z.number().int().min(1).max(20) })).min(1).max(30),
@@ -137,6 +171,7 @@ export async function placeOrder(input: unknown): Promise<Result> {
       status: 'new',
     },
   })
+  void pushNewOrder(order).catch(() => {})
   revalidatePath('/menu')
   return { ok: true, data: order.orderNo }
 }
@@ -174,6 +209,7 @@ async function cancelAndRestock(id: number) {
 /* ---------- kitchen ---------- */
 export async function kitchenOrders() {
   await requireRole('kitchen', 'admin')
+  startReminders() // picks up waiting orders again after a server restart
   const p = await payload()
   const { docs } = await p.find({
     collection: 'orders',
@@ -214,6 +250,7 @@ export async function moveOrder(input: unknown): Promise<Result> {
   }
   if (to === 'delivered') data.deliveredAt = now
   await p.update({ collection: 'orders', id, data, overrideAccess: true })
+  if (to === 'ready' && typeof o.customer === 'number') void pushOrderReady(o.customer, o.orderNo, fulfillment === 'pickup').catch(() => {})
   return { ok: true }
 }
 

@@ -7,6 +7,7 @@ import { useTransition } from 'react'
 import { BarChart3, ChefHat, Coffee, Languages, LogOut, Moon, Package, Receipt, Settings, Sun, Users, UtensilsCrossed } from 'lucide-react'
 import { logout, setPref } from '@/app/(app)/actions'
 import type { Role } from '@/lib/roles'
+import { unsubscribePush } from '@/lib/sound'
 
 const links: Record<Role, { href: string; key: string; icon: typeof Coffee }[]> = {
   employee: [{ href: '/menu', key: 'menu', icon: UtensilsCrossed }],
@@ -59,7 +60,10 @@ export function Header({ user, theme }: { user: { name: string; role: Role } | n
               {theme === 'dark' ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
             </button>
             {user && (
-              <button className="btn-ghost size-11 p-0" aria-label={t('nav.logout')} title={t('nav.logout')} onClick={() => start(() => logout())}>
+              <button className="btn-ghost size-11 p-0" aria-label={t('nav.logout')} title={t('nav.logout')} onClick={() => start(async () => {
+                await unsubscribePush()
+                await logout()
+              })}>
                 <LogOut className="size-5 rtl:rotate-180" aria-hidden />
               </button>
             )}

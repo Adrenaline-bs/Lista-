@@ -12,6 +12,7 @@ import { Companies } from './collections/Companies'
 import { Media } from './collections/Media'
 import { Products } from './collections/Products'
 import { Orders } from './collections/Orders'
+import { PushSubscriptions } from './collections/PushSubscriptions'
 import { migrations } from './migrations'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -19,7 +20,7 @@ const smtp = process.env.SMTP_HOST && process.env.SMTP_USER
 
 export default buildConfig({
   admin: { user: Users.slug, importMap: { baseDir: path.resolve(dirname) } },
-  collections: [Users, Companies, Products, Orders, Media],
+  collections: [Users, Companies, Products, Orders, Media, PushSubscriptions],
   i18n: { supportedLanguages: { ar, en }, fallbackLanguage: 'ar' },
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

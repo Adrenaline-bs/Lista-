@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import { BellRing } from 'lucide-react'
-import { askNotifications, isAudioUnlocked, unlockAudio } from '@/lib/sound'
+import { askNotifications, isAudioUnlocked, subscribePush, unlockAudio } from '@/lib/sound'
 
 /**
  * Covers the page until the user taps "turn on sound". Browsers block sound until a tap,
@@ -12,6 +12,11 @@ import { askNotifications, isAudioUnlocked, unlockAudio } from '@/lib/sound'
 export function SoundGate({ kind, onReady }: { kind: 'kitchen' | 'employee'; onReady: (ready: boolean) => void }) {
   const t = useTranslations('sound')
   const [open, setOpen] = useState(true)
+
+  // refresh this phone's push registration on every visit (the browser may have renewed it)
+  useEffect(() => {
+    if ('Notification' in window && Notification.permission === 'granted') void subscribePush(kind)
+  }, [kind])
 
   useEffect(() => {
     const check = () => {
@@ -34,10 +39,12 @@ export function SoundGate({ kind, onReady }: { kind: 'kitchen' | 'employee'; onR
         <button
           className="btn-primary w-full text-base"
           onClick={async () => {
+            // both start inside the tap (phones require it)
+            const perm = askNotifications()
             await unlockAudio()
             setOpen(false)
             onReady(true)
-            void askNotifications()
+            if ((await perm) === 'granted') void subscribePush(kind)
           }}
         >
           <BellRing className="size-5" aria-hidden />

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { SprayCan, Cookie, CupSoda, LayoutGrid, Minus, Plus, Sandwich, Send, ShoppingBag, X } from 'lucide-react'
 import { cancelMyOrder, myOrders, placeOrder } from '@/app/(app)/actions'
 import { num, time } from '@/lib/format'
-import { askNotifications, ding, notify, unlockAudio } from '@/lib/sound'
+import { askNotifications, ding, notify, subscribePush, unlockAudio } from '@/lib/sound'
 import { SoundGate } from './SoundGate'
 import type { OrderDTO, ProductDTO } from '@/lib/types'
 import { StatusChip } from './StatusChip'
@@ -78,7 +78,7 @@ export function Menu({ products, userName }: { products: ProductDTO[]; userName:
   const submit = () =>
     start(async () => {
       void unlockAudio()
-      void askNotifications()
+      void askNotifications().then((perm) => perm === 'granted' && subscribePush('employee'))
       localStorage.setItem('desk', location)
       const r = await placeOrder({ items: lines.map((l) => ({ id: l.p.id, qty: l.qty })), comment, location })
       if (r.ok) {

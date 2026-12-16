@@ -21,6 +21,12 @@ export const Users: CollectionConfig = {
     delete: isAdmin,
   },
   hooks: {
+    // remove this person's phones from push alerts before the account goes away
+    beforeDelete: [
+      async ({ id, req }) => {
+        await req.payload.delete({ collection: 'push-subscriptions', where: { user: { equals: id } }, overrideAccess: true, req })
+      },
+    ],
     beforeChange: [
       async ({ data, operation, req }) => {
         // the very first account (created from /admin) is always the manager

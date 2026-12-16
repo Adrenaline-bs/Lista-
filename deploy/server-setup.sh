@@ -19,6 +19,8 @@ else
   echo ">> .env already exists, kept as is"
 fi
 
+sh deploy/push-keys.sh
+
 mkdir -p backups/db backups/media
 chown -R 999:999 backups/db   # backup container writes as uid 999
 

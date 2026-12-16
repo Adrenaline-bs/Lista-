@@ -1,4 +1,5 @@
 'use client'
+import { pushKey, removePush, savePush } from '@/app/(app)/actions'
 // Sounds are generated in the browser (no audio files). A looping <audio> element is used for
 // the alarm because, unlike timers, it keeps playing when the phone screen changes app.
 
@@ -41,18 +42,17 @@ function els() {
 /** Must run inside a tap: browsers only allow sound after the user touches the page. */
 export async function unlockAudio() {
   const { alarm, ding } = els()
-  for (const el of [alarm, ding]) {
+  // start both right away (inside the tap), iPhone forgets the tap after the first await
+  const tries = [alarm, ding].map((el) => {
     el.muted = true
-    try {
-      await el.play()
+    return el.play().then(() => {
       el.pause()
       el.currentTime = 0
-      unlocked = true
-    } catch {
-      /* still locked */
-    }
-    el.muted = false
-  }
+    })
+  })
+  const res = await Promise.allSettled(tries)
+  for (const el of [alarm, ding]) el.muted = false
+  unlocked = res.some((r) => r.status === 'fulfilled')
   return unlocked
 }
 
@@ -81,23 +81,66 @@ export function speak(text: string, lang: string) {
   window.speechSynthesis.speak(u)
 }
 
-export async function askNotifications() {
-  if ('Notification' in window && Notification.permission === 'default') {
-    try {
-      await Notification.requestPermission()
-    } catch {
-      /* ignore */
+export function askNotifications(): Promise<NotificationPermission | 'unsupported'> {
+  if (!('Notification' in window)) return Promise.resolve('unsupported')
+  if (Notification.permission !== 'default') return Promise.resolve(Notification.permission)
+  return Notification.requestPermission().catch(() => 'denied' as const)
+}
+
+const b64ToBytes = (b64: string) => {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'))
+  return Uint8Array.from(s, (c) => c.charCodeAt(0))
+}
+
+/** Registers this phone for push, so alerts arrive even when the app is closed. */
+export async function subscribePush(kind: 'kitchen' | 'employee') {
+  try {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || Notification.permission !== 'granted') return false
+    const key = await pushKey()
+    if (!key) return false
+    const reg = await navigator.serviceWorker.ready
+    let sub = await reg.pushManager.getSubscription()
+    if (sub) {
+      // the server key changed: start over
+      const old = sub.options.applicationServerKey
+      if (old && btoa(String.fromCharCode(...new Uint8Array(old))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') !== key) {
+        await sub.unsubscribe()
+        sub = null
+      }
     }
+    sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) })
+    const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } }
+    const r = await savePush({ kind, endpoint: j.endpoint, keys: j.keys })
+    return r.ok
+  } catch {
+    return false
   }
 }
 
-/** System notification (works on Android too, through the service worker). */
+/** On logout: stop alerts on this phone. */
+export async function unsubscribePush() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration()
+    const sub = await reg?.pushManager.getSubscription()
+    if (sub) {
+      await removePush(sub.endpoint)
+      await sub.unsubscribe()
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Notification from the open page; skipped when push already covers this phone. */
 export async function notify(title: string, body: string, tag: string) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return
   const opts = { body, tag, icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', renotify: true, requireInteraction: true, vibrate: [300, 100, 300], data: { url: location.pathname } } as NotificationOptions
   try {
     const reg = await navigator.serviceWorker?.getRegistration()
-    if (reg) return void (await reg.showNotification(title, opts))
+    if (reg) {
+      if (await reg.pushManager?.getSubscription()) return
+      return void (await reg.showNotification(title, opts))
+    }
     new Notification(title, opts)
   } catch {
     /* ignore */
