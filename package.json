@@ -1,0 +1,43 @@
+{
+  "name": "lista",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "tsc --noEmit",
+    "payload": "payload",
+    "generate:types": "payload generate:types",
+    "seed": "payload run src/seed.ts"
+  },
+  "dependencies": {
+    "@payloadcms/db-postgres": "^3.96.0",
+    "@payloadcms/email-nodemailer": "^3.96.0",
+    "@payloadcms/next": "^3.96.0",
+    "@payloadcms/richtext-lexical": "^3.96.0",
+    "@payloadcms/translations": "^3.96.0",
+    "cross-env": "^10.1.0",
+    "graphql": "^16.15.0",
+    "lucide-react": "^1.93.0",
+    "next": "^16.5.2",
+    "next-intl": "^4.17.3",
+    "payload": "^3.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "sass": "^1.109.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,63 @@
+# No ports are published: the app is reachable only through the shared proxy network.
+services:
+  app:
+    build: .
+    container_name: lista-app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URI: postgres://lista:${DB_PASSWORD}@db:5432/lista
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - media:/app/media
+    networks: [internal, proxy]
+    mem_limit: 768m
+    cpus: 1.0
+
+  db:
+    image: postgres:16-alpine
+    container_name: lista-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lista
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: lista
+    volumes:
+      - db:/var/lib/postgresql/data
+    networks: [internal]
+    mem_limit: 512m
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U lista']
+      interval: 10s
+      retries: 5
+
+  backup:
+    image: prodrigestivill/postgres-backup-local:16
+    container_name: lista-backup
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: lista
+      POSTGRES_USER: lista
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      SCHEDULE: '@daily'
+      BACKUP_KEEP_DAYS: 14
+      BACKUP_KEEP_WEEKS: 0
+      BACKUP_KEEP_MONTHS: 0
+    volumes:
+      - ./backups:/backups
+    depends_on: [db]
+    networks: [internal]
+    mem_limit: 128m
+
+volumes:
+  db:
+  media:
+
+networks:
+  internal:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}
